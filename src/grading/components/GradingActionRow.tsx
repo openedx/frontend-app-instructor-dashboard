@@ -35,13 +35,17 @@ const GradingActionRow = () => {
   return (
     <>
       <ActionRow>
-        <PermissionGate permission={COURSE_PERMISSIONS.VIEW_GRADEBOOK}>
-          {gradebookRoute?.isInternal ? (
-            <Button as={Link} to={gradebookRoute.url} iconBefore={TrendingUp} variant="outline-primary">{intl.formatMessage(messages.viewGradebook)}</Button>
+        {'hasGradebookAccess' in data && data.hasGradebookAccess && (
+          gradebookRoute?.isInternal ? (
+            <Button as={Link} to={gradebookRoute.url} iconBefore={TrendingUp} variant="outline-primary">
+              {intl.formatMessage(messages.viewGradebook)}
+            </Button>
           ) : (
-            <Button as="a" href={gradebookRoute?.url ?? data.gradebookUrl} iconBefore={TrendingUp} variant="outline-primary">{intl.formatMessage(messages.viewGradebook)}</Button>
-          )}
-        </PermissionGate>
+            <Button as="a" href={gradebookRoute?.url ?? data.gradebookUrl} iconBefore={TrendingUp} variant="outline-primary">
+              {intl.formatMessage(messages.viewGradebook)}
+            </Button>
+          )
+        )}
         <PermissionGate anyOf={[COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION, COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS]}>
           <Dropdown>
             <Dropdown.Toggle

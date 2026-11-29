@@ -33,6 +33,12 @@ export interface CourseInfoResponse {
    * because older backends do not send it. See `@src/permissions`.
    */
   authzEnabled?: boolean;
+  /**
+   * Whether the current user passes the Gradebook API's legacy access checks.
+   * Always returned by the backend, regardless of whether AuthZ is enabled.
+   * Controls the View Gradebook link until the Gradebook API adopts AuthZ.
+   */
+  hasGradebookAccess: boolean;
   gradebookUrl: string;
   studioGradingUrl?: string;
   certificatesEnabled?: boolean;

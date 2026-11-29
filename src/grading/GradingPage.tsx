@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useIntl } from '@openedx/frontend-base';
 import { Button, ButtonGroup, Card, Skeleton } from '@openedx/paragon';
 import { PendingTasks } from '@src/components/PendingTasks';
+import { useCourseInfo } from '@src/data/apiHook';
 import GradingActionRow from '@src/grading/components/GradingActionRow';
 import GradingLearnerContent from '@src/grading/components/GradingLearnerContent';
 import messages from '@src/grading/messages';
@@ -52,19 +54,28 @@ const GradingContent = () => {
 };
 
 // Tab visibility comes from courseInfo.tabs; this gate protects direct URLs.
-const GradingPage = () => (
-  <PermissionGate
-    anyOf={[
-      COURSE_PERMISSIONS.VIEW_GRADEBOOK,
-      COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION,
-      COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS,
-      COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING,
-    ]}
-    loading={<Skeleton className="lead" />}
-    fallback={<AccessErrorAlert errorType="forbidden" />}
-  >
-    <GradingContent />
-  </PermissionGate>
-);
+const GradingPage = () => {
+  const { courseId = '' } = useParams<{ courseId: string }>();
+  const { data } = useCourseInfo(courseId);
+
+  // Gradebook uses legacy access checks until its API adopts AuthZ.
+  if (data?.hasGradebookAccess) {
+    return <GradingContent />;
+  }
+
+  return (
+    <PermissionGate
+      anyOf={[
+        COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION,
+        COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS,
+        COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING,
+      ]}
+      loading={<Skeleton className="lead" />}
+      fallback={<AccessErrorAlert errorType="forbidden" />}
+    >
+      <GradingContent />
+    </PermissionGate>
+  );
+};
 
 export default GradingPage;

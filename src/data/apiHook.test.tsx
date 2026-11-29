@@ -35,6 +35,7 @@ const mockCourseData = {
     dataResearcher: false,
   },
   gradebookUrl: 'http://example.com/gradebook',
+  hasGradebookAccess: true,
   adminConsoleUrl: 'http://example.com/admin-console',
   username: 'testuser',
 };

@@ -41,7 +41,7 @@ describe('GradingActionRow', () => {
       [COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS]: true,
     });
     (resolveRouteByRole as jest.Mock).mockReturnValue(null);
-    (useCourseInfo as jest.Mock).mockReturnValue({ data: { gradebookUrl: 'https://example.com/gradebook', studioGradingUrl: 'https://example.com/studio' } });
+    (useCourseInfo as jest.Mock).mockReturnValue({ data: { gradebookUrl: 'https://example.com/gradebook', studioGradingUrl: 'https://example.com/studio', hasGradebookAccess: true } });
     // TODO: Update this mock to use similar structure when API is ready, currently just returning random text to ensure component renders without error
     (useGradingConfiguration as jest.Mock).mockReturnValue({ data: 'Some random text' });
   });
@@ -55,23 +55,37 @@ describe('GradingActionRow', () => {
 
   describe('permissions', () => {
     it.each([
-      { gradebook: false, configuration: false, settings: false },
-      { gradebook: true, configuration: false, settings: false },
-      { gradebook: false, configuration: true, settings: false },
-      { gradebook: false, configuration: false, settings: true },
-      { gradebook: true, configuration: true, settings: false },
-      { gradebook: true, configuration: false, settings: true },
-      { gradebook: false, configuration: true, settings: true },
-      { gradebook: true, configuration: true, settings: true },
-    ])('shows authorized controls for gradebook=$gradebook configuration=$configuration settings=$settings', async ({ gradebook, configuration, settings }) => {
+      { hasGradebookAccess: true, viewPermission: true, expectedVisible: true },
+      { hasGradebookAccess: false, viewPermission: true, expectedVisible: false },
+      { hasGradebookAccess: false, viewPermission: false, expectedVisible: false },
+      { hasGradebookAccess: true, viewPermission: false, expectedVisible: true },
+    ])('shows gradebook for access=$hasGradebookAccess and view permission=$viewPermission: $expectedVisible', ({ hasGradebookAccess, viewPermission, expectedVisible }) => {
+      (useCourseInfo as jest.Mock).mockReturnValue({
+        data: { gradebookUrl: 'https://example.com/gradebook', hasGradebookAccess },
+      });
       mockCoursePermissions({
-        [COURSE_PERMISSIONS.VIEW_GRADEBOOK]: gradebook,
+        [COURSE_PERMISSIONS.VIEW_GRADEBOOK]: viewPermission,
+        [COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION]: true,
+      });
+
+      renderWithIntl(<GradingActionRow />);
+
+      expect(!!screen.queryByRole('link', { name: messages.viewGradebook.defaultMessage })).toBe(expectedVisible);
+      expect(screen.getByRole('button', { name: messages.configurationAlt.defaultMessage })).toBeInTheDocument();
+    });
+
+    it.each([
+      { configuration: false, settings: false },
+      { configuration: true, settings: false },
+      { configuration: false, settings: true },
+      { configuration: true, settings: true },
+    ])('shows authorized controls for configuration=$configuration settings=$settings', async ({ configuration, settings }) => {
+      mockCoursePermissions({
         [COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION]: configuration,
         [COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS]: settings,
         [COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING]: true,
       });
       renderWithIntl(<GradingActionRow />);
-      expect(!!screen.queryByRole('link', { name: messages.viewGradebook.defaultMessage })).toBe(gradebook);
       const menu = screen.queryByRole('button', { name: messages.configurationAlt.defaultMessage });
       expect(!!menu).toBe(configuration || settings);
       if (menu) {
@@ -85,7 +99,7 @@ describe('GradingActionRow', () => {
     it('does not mount the configuration query while permissions load', () => {
       mockCoursePermissions({}, { isLoading: true });
       renderWithIntl(<GradingActionRow />);
-      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: messages.viewGradebook.defaultMessage })).toBeInTheDocument();
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
       expect(useGradingConfiguration).not.toHaveBeenCalled();
     });

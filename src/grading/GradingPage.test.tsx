@@ -7,8 +7,10 @@ import { COURSE_PERMISSIONS } from '@src/permissions';
 import { mockCoursePermissions } from '@src/permissions/testUtils';
 import accessErrorMessages from '@src/providers/messages';
 import permissionMessages from '@src/permissions/messages';
+import { useCourseInfo } from '@src/data/apiHook';
 
 jest.mock('@src/permissions/useCoursePermissions');
+jest.mock('@src/data/apiHook', () => ({ useCourseInfo: jest.fn() }));
 
 // Mock child components, each component should have its own test suite
 jest.mock('@src/grading/components/GradingLearnerContent', () => {
@@ -34,12 +36,37 @@ jest.mock('@src/components/PendingTasks', () => {
 describe('GradingPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (useCourseInfo as jest.Mock).mockReturnValue({ data: { hasGradebookAccess: false } });
     mockCoursePermissions({ [COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING]: true });
   });
 
   describe('permissions', () => {
     it.each([
-      COURSE_PERMISSIONS.VIEW_GRADEBOOK,
+      { hasGradebookAccess: true, viewPermission: true, expectedAllowed: true },
+      { hasGradebookAccess: true, viewPermission: false, expectedAllowed: true },
+      { hasGradebookAccess: false, viewPermission: true, expectedAllowed: false },
+      { hasGradebookAccess: false, viewPermission: false, expectedAllowed: false },
+    ])('uses backend Gradebook access=$hasGradebookAccess for direct access with view permission=$viewPermission: $expectedAllowed', ({ hasGradebookAccess, viewPermission, expectedAllowed }) => {
+      (useCourseInfo as jest.Mock).mockReturnValue({ data: { hasGradebookAccess } });
+      mockCoursePermissions({ [COURSE_PERMISSIONS.VIEW_GRADEBOOK]: viewPermission });
+
+      renderWithIntl(<GradingPage />);
+
+      const pageTitle = screen.queryByRole('heading', { name: messages.pageTitle.defaultMessage });
+      const forbiddenHeading = screen.queryByText(accessErrorMessages.forbiddenErrorHeading.defaultMessage);
+
+      if (expectedAllowed) {
+        expect(pageTitle).toBeInTheDocument();
+        expect(forbiddenHeading).not.toBeInTheDocument();
+      } else {
+        expect(pageTitle).not.toBeInTheDocument();
+        expect(forbiddenHeading).toBeInTheDocument();
+      }
+      expect(screen.queryByText('Grading Content for: single')).not.toBeInTheDocument();
+      expect(screen.queryByText('Pending Tasks')).not.toBeInTheDocument();
+    });
+
+    it.each([
       COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION,
       COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS,
       COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING,
