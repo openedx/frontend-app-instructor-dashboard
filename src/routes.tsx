@@ -11,7 +11,7 @@ import {
   DashboardRouteProps,
   useDashboardConfig,
 } from './dashboardConfig/DashboardConfigContext';
-import { authenticatedLoader } from '@openedx/frontend-base';
+import { authenticatedLoader, isInternalUrl } from '@openedx/frontend-base';
 import CcxCourseIdGuard from '@src/ccxCoach/CcxCourseIdGuard';
 
 const TabContent = () => {
@@ -54,7 +54,7 @@ const InstructorTabRedirect = () => {
   const { tabs, authzEnabled, isLoading, error } = useDashboardTabs();
   // AuthZ uses the first visible tab. Legacy mode uses the configured default.
   const url = authzEnabled && !error ? tabs[0]?.url : undefined;
-  const internalUrl = url?.startsWith('/') && !url.startsWith('//') ? url : undefined;
+  const internalUrl = url && isInternalUrl(url) ? url : undefined;
   const externalUrl = url && !internalUrl ? getExternalTabUrl(url) : undefined;
 
   useEffect(() => {
