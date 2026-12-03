@@ -1,12 +1,18 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { Navigate, useParams } from 'react-router-dom';
 import { authenticatedLoader } from '@openedx/frontend-base';
 import routes from './routes';
-import { DashboardConfigProvider } from './dashboardConfig/DashboardConfigContext';
+import { DashboardConfig, DashboardConfigProvider } from './dashboardConfig/DashboardConfigContext';
+import { ccxCoachConfig } from './dashboardConfig/configs';
 import { useWidgetProps } from './slots/SlotUtils';
 import { instructorDashboardRole } from './constants';
 import { renderWithIntl } from './testUtils';
+import CourseInfoPage from './courseInfo/CourseInfoPage';
+import { COURSE_PERMISSIONS } from './permissions';
+import { mockCoursePermissions } from './permissions/testUtils';
+import AccessErrorObserver from './providers/AccessErrorObserver';
+import { AccessErrorGuard, AccessErrorProvider } from './providers/AccessErrorProvider';
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
@@ -17,6 +23,8 @@ jest.mock('react-router-dom', () => ({
 jest.mock('./slots/SlotUtils', () => ({
   useWidgetProps: jest.fn(),
 }));
+
+jest.mock('./permissions/useCoursePermissions');
 
 jest.mock('@src/instructorNav/InstructorNav', () => ({
   __esModule: true,
@@ -32,7 +40,7 @@ jest.mock('./dashboardConfig/configs', () => ({
     useTabsInfo: () => ({ isLoading: false, data: { tabs: [] } }),
     titleMessage: { id: 't', defaultMessage: 't' },
     headerMessage: { id: 'h', defaultMessage: 'h' },
-    defaultLandingTabId: 'instructor_landing',
+    defaultLandingTabId: 'course_info',
   },
   ccxCoachConfig: {
     variantId: 'ccxCoach',
@@ -42,11 +50,11 @@ jest.mock('./dashboardConfig/configs', () => ({
     useTabsInfo: () => ({ isLoading: false, data: { tabs: [] } }),
     titleMessage: { id: 't2', defaultMessage: 't2' },
     headerMessage: { id: 'h2', defaultMessage: 'h2' },
-    defaultLandingTabId: 'ccx_landing',
+    defaultLandingTabId: 'new',
   },
 }));
 
-const testConfig = {
+const testConfig: DashboardConfig = {
   variantId: 'test',
   defaultTabs: [
     { tabId: 'tab_a', content: <div>Content A</div> },
@@ -57,12 +65,18 @@ const testConfig = {
   useTabsInfo: () => ({ isLoading: false, data: { tabs: [] } }),
   titleMessage: { id: 't', defaultMessage: 't' },
   headerMessage: { id: 'h', defaultMessage: 'h' },
-  defaultLandingTabId: 'tab_a',
-} as any;
+  defaultLandingTabId: 'course_info',
+};
 
 const renderWithConfig = (element: React.ReactNode, config = testConfig) => (
-  render(<DashboardConfigProvider value={config}>{element}</DashboardConfigProvider>)
+  renderWithIntl(<DashboardConfigProvider value={config}>{element}</DashboardConfigProvider>)
 );
+
+const courseId = 'course-v1:edX+DemoX+Demo_Course';
+const courseInfo = { tabId: 'course_info', url: `/instructor-dashboard/${courseId}/course_info`, title: 'Course Info', sortOrder: 10 };
+const enrollments = { tabId: 'enrollments', url: `/instructor-dashboard/${courseId}/enrollments`, title: 'Enrollments', sortOrder: 20 };
+const courseTeam = { tabId: 'course_team', url: `/instructor-dashboard/${courseId}/course_team`, title: 'Course Team', sortOrder: 30 };
+const dataDownloads = { tabId: 'data_downloads', url: `/instructor-dashboard/${courseId}/data_downloads`, title: 'Data Downloads', sortOrder: 60 };
 
 describe('routes', () => {
   beforeEach(() => {
@@ -97,11 +111,11 @@ describe('routes', () => {
     it('the ccx-coach route wraps its tab children in a layout element (CcxCourseIdGuard)', () => {
       const children = routes[1].children!;
       expect(children).toHaveLength(1);
-      const layout = children[0] as { element: React.ReactElement; children: any[] };
+      const layout = children[0];
       expect(layout.element).toBeDefined();
       expect(layout.children).toHaveLength(2);
-      expect(layout.children[0]).toMatchObject({ index: true });
-      expect(layout.children[1]).toMatchObject({ path: ':tabId' });
+      expect(layout.children![0]).toMatchObject({ index: true });
+      expect(layout.children![1]).toMatchObject({ path: ':tabId' });
     });
   });
 
@@ -126,16 +140,127 @@ describe('routes', () => {
     });
   });
 
-  describe('DefaultTabRedirect (index child)', () => {
-    it('navigates to the config defaultLandingTabId', () => {
-      const element = routes[0].children![0].element;
+  describe('dashboard entry redirects', () => {
+    const renderIndex = (
+      info: ReturnType<DashboardConfig['useTabsInfo']>,
+      defaultLandingTabId = testConfig.defaultLandingTabId,
+    ) => renderWithConfig(
+      routes[0].children![0].element,
+      { ...testConfig, defaultLandingTabId, useTabsInfo: () => info },
+    );
 
-      renderWithConfig(element);
+    beforeEach(() => {
+      (useParams as jest.Mock).mockReturnValue({ courseId });
+      (useWidgetProps as jest.Mock).mockReturnValue([]);
+    });
+
+    it.each([
+      ['Course Info is available', [courseTeam, courseInfo, enrollments], courseInfo.url],
+      ['Course Info is unavailable', [courseTeam, enrollments], enrollments.url],
+      ['only Course Team is available', [courseTeam], courseTeam.url],
+      ['only Data Downloads is available', [dataDownloads], dataDownloads.url],
+    ])('navigates to the first visible tab with AuthZ enabled when %s', (_, tabs, destination) => {
+      renderIndex({ data: { tabs, authzEnabled: true }, isLoading: false });
 
       expect(Navigate).toHaveBeenCalledWith(
-        expect.objectContaining({ to: 'tab_a', replace: true }),
-        expect.anything()
+        expect.objectContaining({ to: destination, replace: true }),
+        expect.anything(),
       );
+    });
+
+    it.each([false, undefined])('uses the configured default with authzEnabled=%s even when absent from the tab list', (authzEnabled) => {
+      renderIndex({ data: { tabs: [dataDownloads], authzEnabled }, isLoading: false });
+
+      expect(Navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ to: testConfig.defaultLandingTabId, replace: true }),
+        expect.anything(),
+      );
+    });
+
+    it('follows navigation order with AuthZ enabled even when the configured default is visible', () => {
+      renderIndex({ data: { tabs: [courseTeam, enrollments], authzEnabled: true }, isLoading: false }, courseTeam.tabId);
+
+      expect(Navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ to: enrollments.url, replace: true }),
+        expect.anything(),
+      );
+    });
+
+    it('includes slot overrides when choosing the first tab with AuthZ enabled', () => {
+      const replacement = { ...courseTeam, url: '/custom-course-team', sortOrder: 5 };
+      (useWidgetProps as jest.Mock).mockReturnValue([replacement]);
+
+      renderIndex({ data: { tabs: [enrollments, courseTeam], authzEnabled: true }, isLoading: false });
+
+      expect(Navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ to: replacement.url, replace: true }),
+        expect.anything(),
+      );
+    });
+
+    it('uses document navigation when the first authorized tab links to another application', () => {
+      const url = `https://apps.example.com/communications/courses/${courseId}/bulk_email`;
+      const replace = jest.fn();
+      const location = jest.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, replace });
+
+      try {
+        renderIndex({
+          data: { tabs: [{ tabId: 'bulk_email', url, title: 'Bulk Email', sortOrder: 100 }], authzEnabled: true },
+          isLoading: false,
+        });
+
+        expect(replace).toHaveBeenCalledWith(url);
+        expect(Navigate).not.toHaveBeenCalled();
+      } finally {
+        location.mockRestore();
+      }
+    });
+
+    it('waits for the authorized tabs to load', () => {
+      renderIndex({ isLoading: true });
+
+      expect(Navigate).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('shows the forbidden alert when no tabs are available', () => {
+      renderIndex({ data: { tabs: [], authzEnabled: true }, isLoading: false });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Access Denied');
+      expect(Navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [403, 'Access Denied'],
+      [500, 'Something went wrong'],
+    ])('shows the dashboard guard error for metadata HTTP %i without redirecting', (status, message) => {
+      const error = { response: { status } };
+      const config = {
+        ...testConfig,
+        useTabsInfo: () => ({ data: { tabs: [courseInfo] }, isLoading: false, error }),
+      };
+
+      renderWithConfig(
+        <AccessErrorProvider>
+          <AccessErrorObserver />
+          <AccessErrorGuard>{routes[0].children![0].element}</AccessErrorGuard>
+        </AccessErrorProvider>,
+        config,
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(Navigate).not.toHaveBeenCalled();
+    });
+
+    it('redirects the CCX Coach index to its configured landing tab', () => {
+      const useTabsInfo = jest.fn(ccxCoachConfig.useTabsInfo);
+      renderWithConfig(routes[1].children![0].children![0].element, { ...ccxCoachConfig, useTabsInfo });
+
+      expect(Navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'new', replace: true }),
+        expect.anything(),
+      );
+      expect(useTabsInfo).not.toHaveBeenCalled();
     });
   });
 
@@ -173,6 +298,20 @@ describe('routes', () => {
 
       expect(screen.getByText('Overridden A')).toBeInTheDocument();
       expect(screen.queryByText('Content A')).not.toBeInTheDocument();
+    });
+
+    it('keeps a directly requested Course Info tab restricted when permission is denied', () => {
+      (useParams as jest.Mock).mockReturnValue({ courseId, tabId: courseInfo.tabId });
+      (useWidgetProps as jest.Mock).mockReturnValue([]);
+      mockCoursePermissions({ [COURSE_PERMISSIONS.VIEW_COURSE_INFO]: false });
+
+      renderWithConfig(getElement(), {
+        ...testConfig,
+        defaultTabs: [{ tabId: courseInfo.tabId, content: <CourseInfoPage /> }],
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Access Denied');
+      expect(Navigate).not.toHaveBeenCalled();
     });
 
     it('renders PageNotFound when no defaultTab or widget matches', () => {
