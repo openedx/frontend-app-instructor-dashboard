@@ -8,12 +8,22 @@ import GradingActionRow from '@src/grading/components/GradingActionRow';
 import GradingLearnerContent from '@src/grading/components/GradingLearnerContent';
 import messages from '@src/grading/messages';
 import { GradingToolsType } from '@src/grading/types';
-import { COURSE_PERMISSIONS, PermissionAlert, PermissionGate } from '@src/permissions';
+import { COURSE_PERMISSIONS, PermissionAlert, PermissionGate, useCoursePermission } from '@src/permissions';
 import AccessErrorAlert from '@src/providers/AccessErrorAlert';
 
 const GradingContent = () => {
   const intl = useIntl();
-  const [selectedTools, setSelectedTools] = useState<GradingToolsType>('single');
+  const { allowed: canManageGrading } = useCoursePermission(COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING);
+  const { allowed: canManageBulkGrading } = useCoursePermission(COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING);
+  const [preferredTools, setSelectedTools] = useState<GradingToolsType>('single');
+  // Derived on every render so the active tool always matches the granted permissions,
+  // even if they resolve after the first render (e.g. the legacy Gradebook access path).
+  let selectedTools: GradingToolsType = preferredTools;
+  if (!canManageGrading) {
+    selectedTools = 'all';
+  } else if (!canManageBulkGrading) {
+    selectedTools = 'single';
+  }
   const [isPendingTasksOpen, setIsPendingTasksOpen] = useState(false);
 
   const handleOpenPendingTasks = () => {
@@ -27,23 +37,31 @@ const GradingContent = () => {
         <GradingActionRow />
       </div>
       <PermissionGate
-        permission={COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING}
+        anyOf={[COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING, COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING]}
         fallback={<PermissionAlert className="mt-4" />}
       >
         <Card className="bg-light-200 p-4 mt-4.5">
           <ButtonGroup className="d-block">
-            <Button
-              onClick={() => setSelectedTools('single')}
-              variant={selectedTools === 'single' ? 'primary' : 'outline-primary'}
+            <PermissionGate
+              permission={COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING}
             >
-              {intl.formatMessage(messages.singleLearner)}
-            </Button>
-            <Button
-              onClick={() => setSelectedTools('all')}
-              variant={selectedTools === 'all' ? 'primary' : 'outline-primary'}
+              <Button
+                onClick={() => setSelectedTools('single')}
+                variant={selectedTools === 'single' ? 'primary' : 'outline-primary'}
+              >
+                {intl.formatMessage(messages.singleLearner)}
+              </Button>
+            </PermissionGate>
+            <PermissionGate
+              permission={COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING}
             >
-              {intl.formatMessage(messages.allLearners)}
-            </Button>
+              <Button
+                onClick={() => setSelectedTools('all')}
+                variant={selectedTools === 'all' ? 'primary' : 'outline-primary'}
+              >
+                {intl.formatMessage(messages.allLearners)}
+              </Button>
+            </PermissionGate>
           </ButtonGroup>
           <GradingLearnerContent toolType={selectedTools} onShowTasks={handleOpenPendingTasks} />
         </Card>
@@ -69,6 +87,7 @@ const GradingPage = () => {
         COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION,
         COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS,
         COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING,
+        COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING,
       ]}
       loading={<Skeleton className="lead" />}
       fallback={<AccessErrorAlert errorType="forbidden" />}

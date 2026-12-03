@@ -37,7 +37,10 @@ describe('GradingPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useCourseInfo as jest.Mock).mockReturnValue({ data: { hasGradebookAccess: false } });
-    mockCoursePermissions({ [COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING]: true });
+    mockCoursePermissions({
+      [COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING]: true,
+      [COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING]: true,
+    });
   });
 
   describe('permissions', () => {
@@ -70,6 +73,7 @@ describe('GradingPage', () => {
       COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION,
       COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS,
       COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING,
+      COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING,
     ])('allows direct access with only %s', (permission) => {
       mockCoursePermissions({ [permission]: true });
       renderWithIntl(<GradingPage />);
@@ -81,14 +85,81 @@ describe('GradingPage', () => {
         expect(screen.getByText('Grading Content for: single')).toBeInTheDocument();
         expect(screen.getByText('Pending Tasks')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      } else if (permission === COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING) {
+        expect(screen.getByText('Grading Content for: all')).toBeInTheDocument();
+        expect(screen.getByText('Pending Tasks')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       } else {
         const title = screen.getByRole('heading', { name: messages.pageTitle.defaultMessage });
         expect(title.parentElement?.nextElementSibling).toBe(screen.getByRole('alert'));
         expect(screen.getByRole('alert')).toHaveTextContent(permissionMessages.viewOnlyAlert.defaultMessage);
         expect(screen.queryByText('Grading Content for: single')).not.toBeInTheDocument();
         expect(screen.queryByText('Pending Tasks')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: messages.singleLearner.defaultMessage })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: messages.allLearners.defaultMessage })).not.toBeInTheDocument();
       }
+    });
+
+    describe('grading subtabs', () => {
+      it('shows only the Single Learner subtab with MANAGE_LEARNER_GRADING alone', () => {
+        mockCoursePermissions({ [COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING]: true });
+        renderWithIntl(<GradingPage />);
+        expect(screen.getByRole('button', { name: messages.singleLearner.defaultMessage })).toHaveClass('btn-primary');
+        expect(screen.queryByRole('button', { name: messages.allLearners.defaultMessage })).not.toBeInTheDocument();
+        expect(screen.getByText('Grading Content for: single')).toBeInTheDocument();
+        expect(screen.queryByText('Grading Content for: all')).not.toBeInTheDocument();
+      });
+
+      it('shows only the All Learners subtab with MANAGE_BULK_LEARNER_GRADING alone', () => {
+        mockCoursePermissions({ [COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING]: true });
+        renderWithIntl(<GradingPage />);
+        expect(screen.getByRole('button', { name: messages.allLearners.defaultMessage })).toHaveClass('btn-primary');
+        expect(screen.queryByRole('button', { name: messages.singleLearner.defaultMessage })).not.toBeInTheDocument();
+        expect(screen.getByText('Grading Content for: all')).toBeInTheDocument();
+        expect(screen.queryByText('Grading Content for: single')).not.toBeInTheDocument();
+      });
+
+      it('shows both subtabs with Single Learner selected when both permissions are granted', () => {
+        renderWithIntl(<GradingPage />);
+        expect(screen.getByRole('button', { name: messages.singleLearner.defaultMessage })).toHaveClass('btn-primary');
+        expect(screen.getByRole('button', { name: messages.allLearners.defaultMessage })).toHaveClass('btn-outline-primary');
+        expect(screen.getByText('Grading Content for: single')).toBeInTheDocument();
+      });
+
+      it.each([
+        { manage: true, bulk: false, expectedTool: 'single' },
+        { manage: false, bulk: true, expectedTool: 'all' },
+      ])('gates subtabs on the legacy Gradebook access path (manage=$manage, bulk=$bulk)', ({ manage, bulk, expectedTool }) => {
+        (useCourseInfo as jest.Mock).mockReturnValue({ data: { hasGradebookAccess: true } });
+        mockCoursePermissions({
+          [COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING]: manage,
+          [COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING]: bulk,
+        });
+        renderWithIntl(<GradingPage />);
+        const singleButton = screen.queryByRole('button', { name: messages.singleLearner.defaultMessage });
+        const allButton = screen.queryByRole('button', { name: messages.allLearners.defaultMessage });
+        if (manage) {
+          expect(singleButton).toBeInTheDocument();
+        } else {
+          expect(singleButton).not.toBeInTheDocument();
+        }
+        if (bulk) {
+          expect(allButton).toBeInTheDocument();
+        } else {
+          expect(allButton).not.toBeInTheDocument();
+        }
+        expect(screen.getByText(`Grading Content for: ${expectedTool}`)).toBeInTheDocument();
+      });
+
+      it('switches to the granted subtab once permissions finish loading', () => {
+        (useCourseInfo as jest.Mock).mockReturnValue({ data: { hasGradebookAccess: true } });
+        mockCoursePermissions({}, { isLoading: true });
+        const { rerender } = renderWithIntl(<GradingPage />);
+        mockCoursePermissions({ [COURSE_PERMISSIONS.MANAGE_BULK_LEARNER_GRADING]: true });
+        rerender(<GradingPage />);
+        expect(screen.getByRole('button', { name: messages.allLearners.defaultMessage })).toHaveClass('btn-primary');
+        expect(screen.getByText('Grading Content for: all')).toBeInTheDocument();
+      });
     });
 
     it('denies direct access when none of the grading permissions are granted', () => {

@@ -16,6 +16,7 @@ export const COURSE_PERMISSIONS = {
   VIEW_GRADING_CONFIGURATION: 'courses.view_grading_configuration',
   VIEW_GRADING_SETTINGS: 'courses.view_grading_settings',
   MANAGE_LEARNER_GRADING: 'courses.manage_learner_grading',
+  MANAGE_BULK_LEARNER_GRADING: 'courses.manage_bulk_learner_grading',
   VIEW_LEARNER_EXTENSIONS: 'courses.view_learner_extensions',
   MANAGE_LEARNER_EXTENSIONS: 'courses.manage_learner_extensions',
   VIEW_COHORTS: 'courses.view_cohorts',
