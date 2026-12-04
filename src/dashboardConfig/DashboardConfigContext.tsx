@@ -2,7 +2,7 @@ import {
   createContext, ReactNode, useContext,
 } from 'react';
 import { MessageDescriptor } from '@openedx/frontend-base';
-import type { TabProps } from '@src/instructorNav/InstructorNav';
+import type { TabProps } from '@src/instructorNav/useDashboardTabs';
 
 export interface DashboardRouteProps {
   tabId: string;

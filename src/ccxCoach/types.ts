@@ -1,4 +1,4 @@
-import type { TabProps } from '@src/instructorNav/InstructorNav';
+import type { TabProps } from '@src/instructorNav/useDashboardTabs';
 
 export interface CcxCoachInfoResponse {
   courseId: string;
