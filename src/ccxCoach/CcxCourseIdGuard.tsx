@@ -1,7 +1,7 @@
 import {
   Navigate, Outlet, useLocation, useParams,
 } from 'react-router-dom';
-import type { TabProps } from '@src/instructorNav/InstructorNav';
+import type { TabProps } from '@src/instructorNav/useDashboardTabs';
 import { useCcxCoachInfo } from './data/apiHook';
 
 const pickLowestSortOrderTabId = (tabs?: TabProps[]): string | undefined => {

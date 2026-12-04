@@ -1,4 +1,4 @@
-import { TabProps } from '@src/instructorNav/InstructorNav';
+import { TabProps } from '@src/instructorNav/useDashboardTabs';
 
 export interface CourseInfoResponse {
   courseId: string;

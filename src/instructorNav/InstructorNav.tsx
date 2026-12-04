@@ -4,8 +4,6 @@ import { useAlert } from '@src/providers/AlertProvider';
 import { useAccessError } from '@src/providers/AccessErrorProvider';
 import { useDashboardTabs } from './useDashboardTabs';
 
-export type { TabProps } from './useDashboardTabs';
-
 const InstructorNav = () => {
   const { tabId = '' } = useParams<{ tabId?: string }>();
   const { tabs, isLoading } = useDashboardTabs();

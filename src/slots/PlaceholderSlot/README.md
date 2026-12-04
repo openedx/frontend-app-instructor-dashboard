@@ -36,7 +36,7 @@ export const PlaceholderSlot = (_props: Record<string, any>) => null;
 ```
 
 `PlaceholderSlot` renders nothing. Its only purpose is to hold the
-props ([`TabProps`](../../instructorNav/InstructorNav.tsx) or
+props ([`TabProps`](../../instructorNav/useDashboardTabs.ts) or
 `InstructorRouteProps`) that the slot consumer reads via the
 [`useWidgetProps`](../SlotUtils.tsx) helper.
 

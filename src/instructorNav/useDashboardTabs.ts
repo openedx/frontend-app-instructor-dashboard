@@ -9,6 +9,20 @@ export interface TabProps {
   sortOrder: number;
 }
 
+/**
+ * Builds the list of instructor dashboard tabs for the current course.
+ *
+ * Starts from the tabs returned by the dashboard config's `useTabsInfo` (the LMS
+ * already filters them by the user's course permissions), then merges the tabs
+ * provided through the `navTabsSlotId` widget slot: a slot tab with a `tabId` and
+ * `title` is added, or replaces the LMS tab with the same `tabId`. The result is
+ * sorted by `sortOrder` (tabs without one go last). While the tabs info is loading,
+ * `tabs` is empty.
+ *
+ * Shared by `InstructorNav` and the landing redirect in `routes.tsx`.
+ *
+ * @returns The sorted `tabs`, plus `authzEnabled`, `isLoading` and `error` from the tabs info query.
+ */
 export const useDashboardTabs = () => {
   const { courseId = '' } = useParams<{ courseId: string }>();
   const { useTabsInfo, navTabsSlotId } = useDashboardConfig();
