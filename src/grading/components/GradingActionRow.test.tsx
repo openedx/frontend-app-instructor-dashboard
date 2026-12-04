@@ -6,7 +6,11 @@ import { useCourseInfo } from '@src/data/apiHook';
 import GradingActionRow from '@src/grading/components/GradingActionRow';
 import { useGradingConfiguration } from '@src/grading/data/apiHook';
 import messages from '@src/grading/messages';
-import { renderWithIntl } from '@src/testUtils';
+import { renderWithAlertAndIntl as renderWithIntl } from '@src/testUtils';
+import { COURSE_PERMISSIONS } from '@src/permissions';
+import { mockCoursePermissions } from '@src/permissions/testUtils';
+
+jest.mock('@src/permissions/useCoursePermissions');
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
@@ -31,8 +35,13 @@ jest.mock('@src/grading/data/apiHook', () => ({
 describe('GradingActionRow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCoursePermissions({
+      [COURSE_PERMISSIONS.VIEW_GRADEBOOK]: true,
+      [COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION]: true,
+      [COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS]: true,
+    });
     (resolveRouteByRole as jest.Mock).mockReturnValue(null);
-    (useCourseInfo as jest.Mock).mockReturnValue({ data: { gradebookUrl: 'https://example.com/gradebook', studioGradingUrl: 'https://example.com/studio' } });
+    (useCourseInfo as jest.Mock).mockReturnValue({ data: { gradebookUrl: 'https://example.com/gradebook', studioGradingUrl: 'https://example.com/studio', hasGradebookAccess: true } });
     // TODO: Update this mock to use similar structure when API is ready, currently just returning random text to ensure component renders without error
     (useGradingConfiguration as jest.Mock).mockReturnValue({ data: 'Some random text' });
   });
@@ -42,6 +51,58 @@ describe('GradingActionRow', () => {
     const gradebookLink = screen.getByRole('link', { name: messages.viewGradebook.defaultMessage });
     expect(gradebookLink).toHaveAttribute('href', 'https://example.com/gradebook');
     expect(screen.getByRole('button', { name: messages.configurationAlt.defaultMessage })).toBeInTheDocument();
+  });
+
+  describe('permissions', () => {
+    it.each([
+      { hasGradebookAccess: true, viewPermission: true, expectedVisible: true },
+      { hasGradebookAccess: false, viewPermission: true, expectedVisible: false },
+      { hasGradebookAccess: false, viewPermission: false, expectedVisible: false },
+      { hasGradebookAccess: true, viewPermission: false, expectedVisible: true },
+    ])('shows gradebook for access=$hasGradebookAccess and view permission=$viewPermission: $expectedVisible', ({ hasGradebookAccess, viewPermission, expectedVisible }) => {
+      (useCourseInfo as jest.Mock).mockReturnValue({
+        data: { gradebookUrl: 'https://example.com/gradebook', hasGradebookAccess },
+      });
+      mockCoursePermissions({
+        [COURSE_PERMISSIONS.VIEW_GRADEBOOK]: viewPermission,
+        [COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION]: true,
+      });
+
+      renderWithIntl(<GradingActionRow />);
+
+      expect(!!screen.queryByRole('link', { name: messages.viewGradebook.defaultMessage })).toBe(expectedVisible);
+      expect(screen.getByRole('button', { name: messages.configurationAlt.defaultMessage })).toBeInTheDocument();
+    });
+
+    it.each([
+      { configuration: false, settings: false },
+      { configuration: true, settings: false },
+      { configuration: false, settings: true },
+      { configuration: true, settings: true },
+    ])('shows authorized controls for configuration=$configuration settings=$settings', async ({ configuration, settings }) => {
+      mockCoursePermissions({
+        [COURSE_PERMISSIONS.VIEW_GRADING_CONFIGURATION]: configuration,
+        [COURSE_PERMISSIONS.VIEW_GRADING_SETTINGS]: settings,
+        [COURSE_PERMISSIONS.MANAGE_LEARNER_GRADING]: true,
+      });
+      renderWithIntl(<GradingActionRow />);
+      const menu = screen.queryByRole('button', { name: messages.configurationAlt.defaultMessage });
+      expect(!!menu).toBe(configuration || settings);
+      if (menu) {
+        await userEvent.setup().click(menu);
+        expect(!!screen.queryByText(messages.viewGradingConfiguration.defaultMessage)).toBe(configuration);
+        expect(!!screen.queryByText(messages.viewCourseGradingSettings.defaultMessage)).toBe(settings);
+      }
+      expect(useGradingConfiguration).not.toHaveBeenCalled();
+    });
+
+    it('does not mount the configuration query while permissions load', () => {
+      mockCoursePermissions({}, { isLoading: true });
+      renderWithIntl(<GradingActionRow />);
+      expect(screen.getByRole('link', { name: messages.viewGradebook.defaultMessage })).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(useGradingConfiguration).not.toHaveBeenCalled();
+    });
   });
 
   it('renders an SPA link when the site provides a gradebook route', () => {
@@ -63,15 +124,15 @@ describe('GradingActionRow', () => {
     renderWithIntl(<GradingActionRow />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: messages.configurationAlt.defaultMessage }));
-    expect(screen.getByText('View Grading Configuration')).toBeInTheDocument();
-    expect(screen.getByText('View Course Grading Settings')).toBeInTheDocument();
+    expect(screen.getByText(messages.viewGradingConfiguration.defaultMessage)).toBeInTheDocument();
+    expect(screen.getByText(messages.viewCourseGradingSettings.defaultMessage)).toBeInTheDocument();
   });
 
   it('opens and closes GradingConfigurationModal when menu item is clicked', async () => {
     renderWithIntl(<GradingActionRow />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: messages.configurationAlt.defaultMessage }));
-    const gradingConfigButton = screen.getByText('View Grading Configuration');
+    const gradingConfigButton = screen.getByText(messages.viewGradingConfiguration.defaultMessage);
     await user.click(gradingConfigButton);
     expect(screen.getByRole('dialog', { name: messages.gradingConfiguration.defaultMessage })).toBeInTheDocument();
 
