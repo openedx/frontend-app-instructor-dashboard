@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { getSiteConfig } from '@openedx/frontend-base';
 import DetailAssessmentsList from './DetailAssessmentsList';
 import { useDetailAssessmentsData } from '../data/apiHook';
 import { renderWithIntl } from '../../testUtils';
@@ -15,7 +16,7 @@ jest.mock('../data/apiHook', () => ({
 
 const mockResults = [
   {
-    id: '1',
+    blockId: 'block-v1:edX+Test+2024+type@openassessment+block@ora1',
     unitName: 'Unit 1',
     displayName: 'Assessment 1',
     totalResponses: 2,
@@ -48,6 +49,18 @@ describe('DetailAssessmentsList', () => {
     expect(screen.getByText(mockResults[0].unitName)).toBeInTheDocument();
     expect(screen.getByText(mockResults[0].displayName)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View and Grade Responses/i })).toBeInTheDocument();
+  });
+
+  it('links the assessment name to the block in the course', () => {
+    (useDetailAssessmentsData as jest.Mock).mockReturnValue({
+      data: { count: 1, results: mockResults },
+      isLoading: false,
+    });
+    renderWithIntl(<DetailAssessmentsList />);
+    expect(screen.getByRole('link', { name: mockResults[0].displayName })).toHaveAttribute(
+      'href',
+      `${getSiteConfig().lmsBaseUrl}/courses/course-v1:edX+Test+2024/jump_to/${mockResults[0].blockId}`,
+    );
   });
 
   it('renders correct number of columns', () => {
