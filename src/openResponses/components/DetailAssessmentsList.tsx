@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { getSiteConfig, useIntl } from '@openedx/frontend-base';
 import { Button, DataTable, Hyperlink } from '@openedx/paragon';
-import messages from '../messages';
-import { useDetailAssessmentsData } from '../data/apiHook';
-import { ORARecord } from '../types';
+import messages from '@src/openResponses/messages';
+import { useDetailAssessmentsData } from '@src/openResponses/data/apiHook';
+import { ORARecord } from '@src/openResponses/types';
 
 const DETAILS_PAGE_SIZE = 25;
 

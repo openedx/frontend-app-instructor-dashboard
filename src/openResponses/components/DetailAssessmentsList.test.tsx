@@ -2,15 +2,15 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getSiteConfig } from '@openedx/frontend-base';
 import DetailAssessmentsList from './DetailAssessmentsList';
-import { useDetailAssessmentsData } from '../data/apiHook';
-import { renderWithIntl } from '../../testUtils';
-import messages from '../messages';
+import { useDetailAssessmentsData } from '@src/openResponses/data/apiHook';
+import { renderWithIntl } from '@src/testUtils';
+import messages from '@src/openResponses/messages';
 
 jest.mock('react-router-dom', () => ({
   useParams: () => ({ courseId: 'course-v1:edX+Test+2024' }),
 }));
 
-jest.mock('../data/apiHook', () => ({
+jest.mock('@src/openResponses/data/apiHook', () => ({
   useDetailAssessmentsData: jest.fn(),
 }));
 

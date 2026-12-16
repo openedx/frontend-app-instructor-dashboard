@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import OpenResponsesPage from './OpenResponsesPage';
-import { renderWithQueryClient } from '../testUtils';
+import { renderWithQueryClient } from '@src/testUtils';
 import messages from './messages';
 import { useDetailAssessmentsData, useOpenResponsesData } from './data/apiHook';
 
@@ -16,7 +16,7 @@ jest.mock('./data/apiHook', () => ({
 const mockResults = {
   useDetailAssessmentsData: [
     {
-      id: '1',
+      blockId: 'block-v1:edX+Test+2024+type@openassessment+block@ora1',
       unitName: 'Unit 1',
       displayName: 'Assessment 1',
       totalResponses: 2,
