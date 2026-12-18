@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useIntl } from '@openedx/frontend-base';
-import { Button, DataTable } from '@openedx/paragon';
-import messages from '../messages';
-import { useDetailAssessmentsData } from '../data/apiHook';
-import { ORARecord } from '../types';
+import { getSiteConfig, useIntl } from '@openedx/frontend-base';
+import { Button, DataTable, Hyperlink } from '@openedx/paragon';
+import messages from '@src/openResponses/messages';
+import { useDetailAssessmentsData } from '@src/openResponses/data/apiHook';
+import { ORARecord } from '@src/openResponses/types';
 
 const DETAILS_PAGE_SIZE = 25;
 
@@ -23,7 +23,15 @@ const DetailAssessmentsList = () => {
 
   const tableColumns = [
     { accessor: 'unitName', Header: intl.formatMessage(messages.unitName) },
-    { accessor: 'displayName', Header: intl.formatMessage(messages.assessment) },
+    {
+      accessor: 'displayName',
+      Header: intl.formatMessage(messages.assessment),
+      Cell: ({ row }: { row: { original: ORARecord } }) => (
+        <Hyperlink destination={`${getSiteConfig().lmsBaseUrl}/courses/${courseId}/jump_to/${row.original.blockId}`}>
+          {row.original.displayName}
+        </Hyperlink>
+      ),
+    },
     { accessor: 'totalResponses', Header: intl.formatMessage(messages.totalResponses) },
     { accessor: 'training', Header: intl.formatMessage(messages.training) },
     { accessor: 'peer', Header: intl.formatMessage(messages.peer) },

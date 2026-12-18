@@ -1,4 +1,5 @@
 export interface ORARecord {
+  blockId: string;
   unitName: string;
   displayName: string;
   totalResponses: number;
