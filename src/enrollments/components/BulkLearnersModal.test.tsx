@@ -71,6 +71,33 @@ describe('BulkLearnersModal', () => {
     ).toBeInTheDocument();
   });
 
+  it('explains Auto Enroll on keyboard focus and submits the selected value', async () => {
+    const user = userEvent.setup();
+    renderComponent();
+    await user.type(screen.getByRole('textbox'), 'new@example.com');
+    await user.tab();
+
+    const checkbox = screen.getByRole('checkbox', { name: messages.autoEnrollCheckbox.defaultMessage });
+    expect(checkbox).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(messages.autoEnrollHelp.defaultMessage);
+    expect(checkbox).toHaveAccessibleDescription(messages.autoEnrollHelp.defaultMessage);
+
+    await user.keyboard(' ');
+    expect(checkbox).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: messages.saveButton.defaultMessage }));
+    expect(mutateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ autoEnroll: false, emailStudents: true }),
+      expect.any(Object),
+    );
+  });
+
+  it('shows Auto Enroll help on hover', async () => {
+    const user = userEvent.setup();
+    renderComponent();
+    await user.hover(screen.getByRole('checkbox', { name: messages.autoEnrollCheckbox.defaultMessage }));
+    expect(await screen.findByRole('tooltip')).toBeVisible();
+  });
+
   it('calls onClose when Cancel button is clicked', async () => {
     renderComponent();
     const cancelBtn = screen.getByRole('button', {

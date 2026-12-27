@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { useIntl } from '@openedx/frontend-base';
-import { Button, FormControl, ModalDialog, Form } from '@openedx/paragon';
+import { Button, FormControl, ModalDialog, Form, OverlayTrigger, Tooltip } from '@openedx/paragon';
 import { useUpdateEnrollments } from '@src/enrollments/data/apiHook';
 import messages from '@src/enrollments/messages';
 import { usePermissionDeniedHandler } from '@src/permissions';
@@ -36,6 +36,8 @@ const BulkLearnersModal = ({
   action
 }: BulkLearnersModalProps) => {
   const intl = useIntl();
+  const autoEnrollTooltipId = useId();
+  const autoEnrollHelp = intl.formatMessage(messages.autoEnrollHelp);
   const { courseId = '' } = useParams<{ courseId: string }>();
   const [emails, setEmails] = useState('');
   const [autoEnroll, setAutoEnroll] = useState(action === BULK_LEARNERS_ACTION.ENROLL);
@@ -188,12 +190,21 @@ const BulkLearnersModal = ({
           />
           <div className="d-flex mt-3 text-primary-500">
             {action === BULK_LEARNERS_ACTION.ENROLL && (
-              <Form.Checkbox
-                controlClassName="border-primary-500"
-                checked={autoEnroll}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAutoEnroll(e.target.checked)}
-              >{intl.formatMessage(messages.autoEnrollCheckbox)}
-              </Form.Checkbox>
+              <OverlayTrigger
+                placement="top"
+                overlay={<Tooltip id={autoEnrollTooltipId}>{autoEnrollHelp}</Tooltip>}
+              >
+                <div>
+                  <Form.Checkbox
+                    controlClassName="border-primary-500"
+                    description={<span className="sr-only">{autoEnrollHelp}</span>}
+                    checked={autoEnroll}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAutoEnroll(e.target.checked)}
+                  >
+                    {intl.formatMessage(messages.autoEnrollCheckbox)}
+                  </Form.Checkbox>
+                </div>
+              </OverlayTrigger>
             )}
             <Form.Checkbox
               controlClassName="border-primary-500"
