@@ -54,11 +54,15 @@ export const addAllowance = async (courseId: string, newAllowance: AddAllowanceP
 
 export const deleteAllowance = async (courseId: string, params: DeleteAllowanceParams): Promise<void> => {
   const snakeCaseParams = snakeCaseObject(params);
-  await getAuthenticatedHttpClient().delete(
+  const { data } = await getAuthenticatedHttpClient().delete<{ results: { success: boolean }[] }>(
     `${getApiBaseUrl()}/api/instructor/v2/courses/${courseId}/special_exams/${params.examId}/allowance`, {
       data: snakeCaseParams
     }
   );
+  // The API reports individual deletion failures even when the request returns HTTP 200.
+  if (data?.results?.some(result => result.success === false)) {
+    throw new Error('Failed to delete allowance');
+  }
 };
 
 export const getSpecialExams = async (courseId: string, examType: string): Promise<SpecialExam[]> => {

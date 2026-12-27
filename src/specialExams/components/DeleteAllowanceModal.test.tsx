@@ -98,6 +98,17 @@ describe('DeleteAllowanceModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('shows the deletion error and keeps the confirmation open for retry', async () => {
+    mockMutate.mockImplementationOnce((_params, options) => options.onError());
+    renderWithAlertAndIntl(<DeleteAllowanceModal {...defaultProps} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: messages.delete.defaultMessage }));
+
+    expect(await screen.findByText(messages.deleteError.defaultMessage)).toBeInTheDocument();
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+  });
+
   it('calls onClose on successful deletion', async () => {
     let onSuccessCallback: () => void;
     mockMutate.mockImplementation((_params, options) => {
