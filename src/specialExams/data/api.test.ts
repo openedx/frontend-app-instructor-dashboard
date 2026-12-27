@@ -318,6 +318,20 @@ describe('specialExams api', () => {
   });
 
   describe('deleteAllowance', () => {
+    it('rejects a failed allowance deletion in a 200 response and accepts a successful retry', async () => {
+      const courseId = 'course-v1:edX+Test+2023';
+      const params = { examId: 1, userIds: [10219], allowanceType: 'additional_time_granted' };
+      mockHttpClient.delete
+        .mockResolvedValueOnce({
+          status: 200,
+          data: { results: [{ identifier: 10219, success: false, error: 'User not found' }] },
+        })
+        .mockResolvedValueOnce({ status: 200, data: { results: [{ identifier: 10219, success: true }] } });
+
+      await expect(deleteAllowance(courseId, params)).rejects.toThrow();
+      await expect(deleteAllowance(courseId, params)).resolves.toBeUndefined();
+    });
+
     it('makes correct API call', async () => {
       const courseId = 'course-v1:edX+Test+2023';
       const deleteParams: DeleteAllowanceParams = {
