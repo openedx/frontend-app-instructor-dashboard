@@ -176,6 +176,11 @@ const messages = defineMessages({
     defaultMessage: 'Auto Enroll',
     description: 'Label for auto enroll checkbox in enroll learners modal',
   },
+  autoEnrollHelp: {
+    id: 'instruct.enrollments.modals.autoEnrollHelp',
+    defaultMessage: 'Check this box to enroll learners automatically when they register with the email address you entered. If left unchecked, they can enroll themselves after registering.',
+    description: 'Explains how Auto Enroll affects learners who do not have an account yet.',
+  },
   notifyUsersCheckbox: {
     id: 'instruct.enrollments.modals.notifyUsersCheckbox',
     defaultMessage: 'Notify Users by Email',
